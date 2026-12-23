@@ -88,7 +88,7 @@ def capture(source: Path, environ: dict[str, str]) -> dict:
     image = environ.get("CARGO_BUILD_IMAGE", "")
     interpreter = environ["CARGO_BUILD_PYTHON"]
     if (leg != "sdist" and not re.fullmatch(r"(?:x86_64-unknown-linux-gnu|aarch64-unknown-linux-gnu|universal2-apple-darwin|x86_64-pc-windows-msvc)-py3\.1[234]", leg)
-            or not re.fullmatch(r"[0-9a-f]{40}", source_sha)
+            or not re.fullmatch(r"(?:[0-9a-f]{40}|[0-9a-f]{64})", source_sha)
             or build_pass not in ("first", "second")
             or _run("git", "-C", str(source), "rev-parse", "HEAD") != source_sha):
         raise ValueError("build scope is not bound to the release source and leg")

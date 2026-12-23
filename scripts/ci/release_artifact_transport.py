@@ -91,7 +91,7 @@ def wheel_identity(path: Path) -> tuple[str, str]:
 
 def bundle_inventory(artifact: Path, leg: str, source_sha: str, build_env: str) -> dict:
     """Hash every regular member in the finished distribution; never extract it."""
-    if not re.fullmatch(r"[0-9a-f]{40}", source_sha) or not leg or not build_env:
+    if not re.fullmatch(r"(?:[0-9a-f]{40}|[0-9a-f]{64})", source_sha) or not leg or not build_env:
         raise ValueError("bundle inventory lacks build identity")
     if (leg == "sdist") != artifact.name.endswith(".tar.gz") or (leg != "sdist" and not artifact.name.endswith(".whl")):
         raise ValueError("bundle inventory distribution kind mismatch")
@@ -464,7 +464,7 @@ def verify_build_scope(first: dict, second: dict, row: dict, source: Path,
 def verify_cargo_graph_closure(receipts: list[dict], source: Path, source_sha: str) -> None:
     """Recompute each target graph from the selected source and reject omitted nodes."""
     source = source.resolve(strict=True)
-    if (not re.fullmatch(r"[0-9a-f]{40}", source_sha) or subprocess.check_output(
+    if (not re.fullmatch(r"(?:[0-9a-f]{40}|[0-9a-f]{64})", source_sha) or subprocess.check_output(
             ["git", "-C", str(source), "rev-parse", "HEAD"], text=True).strip() != source_sha):
         raise ValueError("Cargo closure source checkout mismatch")
     expected_legs = {"sdist"} | {
@@ -542,7 +542,7 @@ def verify_distribution_requirements(distribution: Path, leg: str, source: Path,
     from packaging.specifiers import SpecifierSet
     from packaging.utils import canonicalize_name
 
-    if not re.fullmatch(r"[0-9a-f]{40}", source_sha):
+    if not re.fullmatch(r"(?:[0-9a-f]{40}|[0-9a-f]{64})", source_sha):
         raise ValueError("distribution requirements lack exact source SHA")
     project_blob = subprocess.check_output(
         ["git", "-C", str(source), "show", f"{source_sha}:pyproject.toml"])
@@ -620,7 +620,7 @@ def verify_distribution_requirements(distribution: Path, leg: str, source: Path,
 
 def verify_license_selection_report(report: dict, source: Path, source_sha: str) -> None:
     """Bind central licence decisions to the immutable source selection file."""
-    if not re.fullmatch(r"[0-9a-f]{40}", source_sha) or report.get("source_sha") != source_sha:
+    if not re.fullmatch(r"(?:[0-9a-f]{40}|[0-9a-f]{64})", source_sha) or report.get("source_sha") != source_sha:
         raise ValueError("licence selection report differs from release source")
     decisions = {row["key"]: row for row in report["dependencies"]}
     cargo_keys = {key for key in decisions if key.startswith("cargo/")}
@@ -694,7 +694,7 @@ def verify_license_selection_report(report: dict, source: Path, source_sha: str)
 
 def verify_bundled_license_notices(inventory: dict, source: Path, source_sha: str) -> None:
     """Require selected licence notices in the finished distribution's hashed inventory."""
-    if not re.fullmatch(r"[0-9a-f]{40}", source_sha):
+    if not re.fullmatch(r"(?:[0-9a-f]{40}|[0-9a-f]{64})", source_sha):
         raise ValueError("licence notices lack exact source SHA")
     declaration = "docs/release-license-selections.json"
     entry = subprocess.check_output(
@@ -849,7 +849,7 @@ def verify_materialized(selection: list[dict], receipt: list[dict], root: Path) 
 
 def scope_identity(artifact: Path, leg: str, source: Path, source_sha: str, build_env: str) -> dict:
     """Bind declarations to bytes; this does not resolve or approve any closure."""
-    if not re.fullmatch(r"[0-9a-f]{40}", source_sha) or not build_env:
+    if not re.fullmatch(r"(?:[0-9a-f]{40}|[0-9a-f]{64})", source_sha) or not build_env:
         raise ValueError("scope identity requires exact source and build environment")
     actual = subprocess.check_output(["git", "-C", str(source), "rev-parse", "HEAD"], text=True).strip()
     if actual != source_sha:
