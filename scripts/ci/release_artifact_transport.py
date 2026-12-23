@@ -535,6 +535,19 @@ def verify_cargo_graph_closure(receipts: list[dict], source: Path, source_sha: s
                 raise ValueError(f"{receipt['leg']}: Cargo graph differs from selected source closure")
 
 
+def _require_source_commit(source: Path, source_sha: str) -> None:
+    """Refuse mutable names that resemble complete Git source object IDs."""
+    try:
+        resolved = subprocess.check_output(
+            ["git", "-C", str(source), "rev-parse", "--verify", f"{source_sha}^{{commit}}"],
+            text=True,
+        ).strip()
+    except subprocess.CalledProcessError as error:
+        raise ValueError("source commit identity mismatch") from error
+    if resolved != source_sha:
+        raise ValueError("source commit identity mismatch")
+
+
 def verify_distribution_requirements(distribution: Path, leg: str, source: Path,
                                      source_sha: str) -> None:
     """Compare source and distribution dependencies for every release target and extra."""
@@ -544,6 +557,7 @@ def verify_distribution_requirements(distribution: Path, leg: str, source: Path,
 
     if not re.fullmatch(r"(?:[0-9a-f]{40}|[0-9a-f]{64})", source_sha):
         raise ValueError("distribution requirements lack exact source SHA")
+    _require_source_commit(source, source_sha)
     project_blob = subprocess.check_output(
         ["git", "-C", str(source), "show", f"{source_sha}:pyproject.toml"])
     project = tomllib.loads(project_blob.decode("utf-8"))["project"]
@@ -622,6 +636,7 @@ def verify_license_selection_report(report: dict, source: Path, source_sha: str)
     """Bind central licence decisions to the immutable source selection file."""
     if not re.fullmatch(r"(?:[0-9a-f]{40}|[0-9a-f]{64})", source_sha) or report.get("source_sha") != source_sha:
         raise ValueError("licence selection report differs from release source")
+    _require_source_commit(source, source_sha)
     decisions = {row["key"]: row for row in report["dependencies"]}
     cargo_keys = {key for key in decisions if key.startswith("cargo/")}
     declaration = "docs/release-license-selections.json"
@@ -696,6 +711,7 @@ def verify_bundled_license_notices(inventory: dict, source: Path, source_sha: st
     """Require selected licence notices in the finished distribution's hashed inventory."""
     if not re.fullmatch(r"(?:[0-9a-f]{40}|[0-9a-f]{64})", source_sha):
         raise ValueError("licence notices lack exact source SHA")
+    _require_source_commit(source, source_sha)
     declaration = "docs/release-license-selections.json"
     entry = subprocess.check_output(
         ["git", "-C", str(source), "ls-tree", source_sha, "--", declaration], text=True)

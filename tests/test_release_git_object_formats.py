@@ -16,7 +16,11 @@ ENV = "container:fixture"
 
 @pytest.fixture(params=[("sha1", "files"), ("sha1", "reftable"),
                         ("sha256", "files"), ("sha256", "reftable")])
-def source(tmp_path, request):
+def source(tmp_path, request, monkeypatch):
+    # Isolate every Git command in the fixture and in the exercised code.
+    for name in subprocess.check_output(
+            ["git", "rev-parse", "--local-env-vars"], text=True).splitlines():
+        monkeypatch.delenv(name, raising=False)
     object_format, ref_format = request.param
     repo = tmp_path / "source"
     init_help = subprocess.run(["git", "init", "-h"], capture_output=True, text=True)
@@ -101,3 +105,21 @@ def test_release_source_identity(source, case, tmp_path, monkeypatch):
             transport["scope_identity"](wheel, LEG, repo, "0" * len(oid), ENV)
         with pytest.raises(ValueError, match="requires exact source"):
             transport["scope_identity"](wheel, LEG, repo, "a" * 63, ENV)
+
+@pytest.mark.parametrize("case", ["requirements", "license", "notices"])
+def test_mutable_hex_ref_is_not_source_commit(source, case):
+    repo, oid, wheel = source
+    # The other object format's full-width hex value can be a branch name.
+    # Git accepts that name for show/ls-tree unless the caller verifies identity.
+    ref = "a" * (64 if len(oid) == 40 else 40)
+    subprocess.run(["git", "-C", str(repo), "branch", ref, oid], check=True)
+    transport = runpy.run_path(str(SCRIPTS / "release_artifact_transport.py"))
+    with pytest.raises(ValueError, match="source commit identity mismatch"):
+        if case == "requirements":
+            transport["verify_distribution_requirements"](wheel, LEG, repo, ref)
+        elif case == "license":
+            report = {"source_sha": ref, "dependencies": [], "license_selections_sha256": ""}
+            transport["verify_license_selection_report"](report, repo, ref)
+        else:
+            transport["verify_bundled_license_notices"]({}, repo, ref)
+
