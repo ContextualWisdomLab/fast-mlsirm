@@ -53,7 +53,7 @@ print(json.dumps({"member": "fast_mlsirm/" + extension.name, "sha256": digest.he
 
 
 def capture(row_path: Path, dist: Path, source: Path, scratch: Path, source_sha: str) -> dict:
-    if not re.fullmatch(r"[0-9a-f]{40}", source_sha):
+    if not re.fullmatch(r"(?:[0-9a-f]{40}|[0-9a-f]{64})", source_sha):
         raise ValueError("invalid release source SHA")
     if _run("git", "rev-parse", "HEAD", cwd=source).strip() != source_sha:
         raise ValueError("runtime source checkout mismatch")
