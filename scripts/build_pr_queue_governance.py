@@ -19,9 +19,13 @@ from urllib.parse import urlparse
 try:
     from scripts._bounded_json import MAX_JSON_BYTES, parse_json_bounded, read_json_object
     from scripts._bounded_subprocess import BoundedSubprocessOutputError, run_bounded_capture
+    from scripts._source_commit import GIT_METADATA_TIMEOUT_SECONDS
+    from scripts._source_commit import _source_commit as _shared_source_commit
 except ModuleNotFoundError:
     from _bounded_json import MAX_JSON_BYTES, parse_json_bounded, read_json_object
     from _bounded_subprocess import BoundedSubprocessOutputError, run_bounded_capture
+    from _source_commit import GIT_METADATA_TIMEOUT_SECONDS
+    from _source_commit import _source_commit as _shared_source_commit
 
 
 RISK_COUNT_KEYS = [
@@ -91,8 +95,6 @@ _GH_JSON_RETRY_SLEEP_SECONDS = 0.5
 _GH_COMMAND_TIMEOUT_SECONDS = 60
 _GH_STDOUT_MAX_BYTES = MAX_JSON_BYTES
 _GH_STDERR_MAX_BYTES = 1024 * 1024
-GIT_METADATA_TIMEOUT_SECONDS = 5
-_FULL_OBJECT_ID_PATTERN = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
 
 
 def _parse_datetime(value: str) -> datetime:
@@ -129,31 +131,13 @@ def _resolve_path(value: str | Path, *, base: Path) -> Path:
 
 
 def _source_commit(repo_root: Path) -> str:
-    """Return the canonical full commit SHA for the checked-out HEAD.
-
-    The value must reconstruct the exact governance-evidence source, so every
-    failure mode fails closed: timeouts, missing executables, non-zero exits,
-    empty output, and any identity that is not a full lowercase SHA-1 or
-    SHA-256 object name raise :class:`RuntimeError` instead of degrading to an
-    unreconstructable placeholder.
-    """
-    try:
-        completed = subprocess.run(
-            ["git", "rev-parse", "HEAD"],
-            cwd=repo_root,
-            capture_output=True,
-            text=True,
-            check=True,
-            timeout=GIT_METADATA_TIMEOUT_SECONDS,
-        )
-    except subprocess.TimeoutExpired as exc:
-        raise RuntimeError("source commit lookup timed out") from exc
-    except (OSError, subprocess.SubprocessError) as exc:
-        raise RuntimeError("source commit lookup failed") from exc
-    candidate = completed.stdout.strip()
-    if not _FULL_OBJECT_ID_PATTERN.fullmatch(candidate):
-        raise RuntimeError("source commit is not a full lowercase SHA-1 or SHA-256 object id")
-    return candidate
+    """Return the canonical full commit SHA for the checked-out HEAD."""
+    return _shared_source_commit(
+        repo_root,
+        invalid_identity_message=(
+            "source commit is not a full lowercase SHA-1 or SHA-256 object id"
+        ),
+    )
 
 
 def _check(

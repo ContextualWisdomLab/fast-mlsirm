@@ -7,6 +7,7 @@ from enum import Enum
 import hashlib
 import json
 import math
+import operator
 import re
 from types import MappingProxyType
 from typing import Any, TypeVar
@@ -216,6 +217,31 @@ def _has_exact_type(value: Any, trusted_types: tuple[type, ...]) -> bool:
     """Return whether a control has one exact package-trusted scalar type."""
     value_type = type(value)
     return any(value_type is trusted_type for trusted_type in trusted_types)
+
+
+def _nonnegative_integer(value: Any, name: str, maximum: int) -> int:
+    """Return a bounded nonnegative integer without Boolean coercion."""
+    if isinstance(value, bool):
+        raise assessment_error(
+            f"invalid_{name}",
+            f"$.{name}",
+            f"{name} must be an integer between 0 and {maximum}",
+        )
+    try:
+        normalized = operator.index(value)
+    except (TypeError, ValueError, OverflowError):
+        raise assessment_error(
+            f"invalid_{name}",
+            f"$.{name}",
+            f"{name} must be an integer between 0 and {maximum}",
+        ) from None
+    if isinstance(normalized, bool) or not 0 <= normalized <= maximum:
+        raise assessment_error(
+            f"invalid_{name}",
+            f"$.{name}",
+            f"{name} must be between 0 and {maximum}",
+        )
+    return int(normalized)
 
 
 def bounded_positive_integer(

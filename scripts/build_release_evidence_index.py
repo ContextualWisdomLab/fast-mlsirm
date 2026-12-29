@@ -6,7 +6,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import subprocess
+import subprocess  # tests patch module.subprocess.run
 from datetime import UTC, datetime
 from html import escape
 from pathlib import Path
@@ -14,11 +14,10 @@ from typing import Any
 
 try:
     from scripts._bounded_json import read_json_object
+    from scripts._source_commit import GIT_METADATA_TIMEOUT_SECONDS, _source_commit
 except ModuleNotFoundError:
     from _bounded_json import read_json_object
-
-
-GIT_METADATA_TIMEOUT_SECONDS = 5
+    from _source_commit import GIT_METADATA_TIMEOUT_SECONDS, _source_commit
 
 
 REQUIRED_COVERAGE = {
@@ -46,30 +45,6 @@ def _sha256(path: Path) -> str:
         for chunk in iter(lambda: fh.read(1024 * 1024), b""):
             digest.update(chunk)
     return digest.hexdigest()
-
-
-def _source_commit(repo_root: Path) -> str:
-    """Return the exact HEAD SHA, failing closed when Git provenance is unavailable."""
-    try:
-        completed = subprocess.run(
-            ["git", "rev-parse", "HEAD"],
-            cwd=repo_root,
-            capture_output=True,
-            text=True,
-            check=True,
-            timeout=GIT_METADATA_TIMEOUT_SECONDS,
-        )
-    except subprocess.TimeoutExpired as exc:
-        raise RuntimeError("source commit lookup timed out") from exc
-    except (OSError, subprocess.SubprocessError) as exc:
-        raise RuntimeError("source commit lookup failed") from exc
-
-    source_commit = completed.stdout.strip()
-    if len(source_commit) not in {40, 64} or any(
-        character not in "0123456789abcdef" for character in source_commit
-    ):
-        raise RuntimeError("source commit lookup returned invalid identity")
-    return source_commit
 
 
 def _project_version(repo_root: Path) -> str:

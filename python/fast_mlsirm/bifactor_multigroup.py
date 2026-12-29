@@ -94,8 +94,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from .bifactor_grm import _optional_float, _slope_prior_pair
-
+from .bifactor_grm import _optional_float, _slope_prior_pair, _u64_seed
 
 
 def _finite_integer_control(value: object, name: str) -> int:
@@ -124,32 +123,6 @@ def _positive_real_control(value: object, name: str) -> float:
     if not np.isfinite(numeric) or numeric <= 0:
         raise ValueError(f"{name} must be finite and > 0")
     return numeric
-
-
-def _u64_seed(value: object) -> int:
-    """Normalize the deterministic start seed without callbacks."""
-
-    # Inserted after the helper docstring only in a disposable AST.
-    # Exact builtin/scalar types avoid changing subclasses' float protocol.
-    if type(value) in (int, np.int8, np.int16, np.int32, np.int64,
-                       np.uint8, np.uint16, np.uint32, np.uint64):
-        exact = int(value)
-        if not 0 <= exact < 2**64:
-            raise ValueError("seed must be in [0, 2**64)")
-        return exact
-
-    if isinstance(value, bool):
-        raise ValueError("seed must be a non-negative integer")
-    try:
-        numeric = float(value)  # type: ignore[arg-type]
-    except (TypeError, ValueError, OverflowError):
-        raise ValueError("seed must be a non-negative integer") from None
-    if not np.isfinite(numeric) or numeric != np.floor(numeric):
-        raise ValueError("seed must be a non-negative integer")
-    seed = int(numeric)
-    if not 0 <= seed < 2**64:
-        raise ValueError("seed must be in [0, 2**64)")
-    return seed
 
 
 @dataclass
