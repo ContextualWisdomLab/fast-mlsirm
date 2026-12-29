@@ -11,13 +11,13 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from enum import Enum
-import operator
 from typing import Any
 
 from .._contract_safety import artifact_digest, bounded_values, freeze_metadata
 from .._validation import (
     ASSESSMENT_SCHEMA_VERSION,
     CanonicalContract,
+    _nonnegative_integer,
     assessment_error,
     assessment_schema_version,
     descriptive_identifier,
@@ -41,31 +41,6 @@ class EnterpriseAssertionKind(str, Enum):
     COUNTEREVIDENCE = "counterevidence"
     UNRESOLVED_AMBIGUITY = "unresolved_ambiguity"
     STAKEHOLDER_VALUE_JUDGMENT = "stakeholder_value_judgment"
-
-
-def _nonnegative_integer(value: Any, name: str, maximum: int) -> int:
-    """Return a bounded nonnegative integer without Boolean coercion."""
-    if isinstance(value, bool):
-        raise assessment_error(
-            f"invalid_{name}",
-            f"$.{name}",
-            f"{name} must be an integer between 0 and {maximum}",
-        )
-    try:
-        normalized = operator.index(value)
-    except (TypeError, ValueError, OverflowError):
-        raise assessment_error(
-            f"invalid_{name}",
-            f"$.{name}",
-            f"{name} must be an integer between 0 and {maximum}",
-        ) from None
-    if isinstance(normalized, bool) or not 0 <= normalized <= maximum:
-        raise assessment_error(
-            f"invalid_{name}",
-            f"$.{name}",
-            f"{name} must be between 0 and {maximum}",
-        )
-    return int(normalized)
 
 
 def _fingerprint_values(

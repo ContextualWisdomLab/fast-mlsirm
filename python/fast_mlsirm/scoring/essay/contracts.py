@@ -10,7 +10,6 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping
 from dataclasses import InitVar, dataclass
 from enum import Enum
-import operator
 from typing import Any
 
 from fast_mlsirm.rubric import RubricSpecification
@@ -20,6 +19,7 @@ from .._validation import (
     ASSESSMENT_SCHEMA_VERSION,
     AssessmentSpecError,
     CanonicalContract,
+    _nonnegative_integer,
     assessment_error,
     assessment_schema_version,
     descriptive_identifier,
@@ -66,31 +66,6 @@ class EssayReviewFlag(str, Enum):
     SURFACE_FEATURE_SHORTCUT_RISK = "surface_feature_shortcut_risk"
     ADVERSARIAL_RESPONSE = "adversarial_response"
     LOW_EVIDENCE_COVERAGE = "low_evidence_coverage"
-
-
-def _nonnegative_integer(value: Any, name: str, maximum: int) -> int:
-    """Return one bounded nonnegative integer without Boolean coercion."""
-    if isinstance(value, bool):
-        raise assessment_error(
-            f"invalid_{name}",
-            f"$.{name}",
-            f"{name} must be an integer between 0 and {maximum}",
-        )
-    try:
-        normalized = operator.index(value)
-    except (TypeError, ValueError, OverflowError):
-        raise assessment_error(
-            f"invalid_{name}",
-            f"$.{name}",
-            f"{name} must be an integer between 0 and {maximum}",
-        ) from None
-    if isinstance(normalized, bool) or not 0 <= normalized <= maximum:
-        raise assessment_error(
-            f"invalid_{name}",
-            f"$.{name}",
-            f"{name} must be between 0 and {maximum}",
-        )
-    return int(normalized)
 
 
 def _review_flags(values: Iterable[EssayReviewFlag | str]) -> tuple[EssayReviewFlag, ...]:

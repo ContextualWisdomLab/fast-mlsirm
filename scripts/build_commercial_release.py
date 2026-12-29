@@ -14,16 +14,21 @@ from html import escape
 from pathlib import Path
 from typing import Any, Callable
 
-GIT_METADATA_TIMEOUT_SECONDS = 5
-
 try:
     from scripts._bounded_json import parse_json_bounded, read_json_object
     from scripts._bounded_subprocess import BoundedSubprocessOutputError, run_bounded_capture
+    from scripts._source_commit import GIT_METADATA_TIMEOUT_SECONDS, _source_commit
 except ModuleNotFoundError as exc:
-    if exc.name not in {"scripts", "scripts._bounded_json", "scripts._bounded_subprocess"}:
+    if exc.name not in {
+        "scripts",
+        "scripts._bounded_json",
+        "scripts._bounded_subprocess",
+        "scripts._source_commit",
+    }:
         raise
     from _bounded_json import parse_json_bounded, read_json_object
     from _bounded_subprocess import BoundedSubprocessOutputError, run_bounded_capture
+    from _source_commit import GIT_METADATA_TIMEOUT_SECONDS, _source_commit
 
 try:
     from scripts.release_acceptance import (
@@ -65,30 +70,6 @@ def _sha256(path: Path) -> str:
         for chunk in iter(lambda: fh.read(1024 * 1024), b""):
             digest.update(chunk)
     return digest.hexdigest()
-
-
-def _source_commit(repo_root: Path) -> str:
-    """Return the exact HEAD SHA, failing closed when Git provenance is unavailable."""
-    try:
-        completed = subprocess.run(
-            ["git", "rev-parse", "HEAD"],
-            cwd=repo_root,
-            capture_output=True,
-            text=True,
-            check=True,
-            timeout=GIT_METADATA_TIMEOUT_SECONDS,
-        )
-    except subprocess.TimeoutExpired as exc:
-        raise RuntimeError("source commit lookup timed out") from exc
-    except (OSError, subprocess.SubprocessError) as exc:
-        raise RuntimeError("source commit lookup failed") from exc
-
-    source_commit = completed.stdout.strip()
-    if len(source_commit) not in {40, 64} or any(
-        character not in "0123456789abcdef" for character in source_commit
-    ):
-        raise RuntimeError("source commit lookup returned invalid identity")
-    return source_commit
 
 
 def _read_json(path: Path) -> dict[str, Any]:
